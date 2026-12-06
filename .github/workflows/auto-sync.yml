@@ -22,14 +22,14 @@ jobs:
       - name: Checkout Target
         uses: actions/checkout@v4
         with:
-          ref: ${{ vars.TARGET_BRANCH }}
+          ref: ${{ vars.TARGET_BRANCH || 'main' }}
           fetch-depth: 1
 
       - name: Checkout Source
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.SOURCE_REPO }}
-          ref: ${{ vars.SOURCE_BRANCH }}
+          ref: ${{ vars.SOURCE_BRANCH || 'main' }}
           path: source
           fetch-depth: 1
 
@@ -40,7 +40,11 @@ jobs:
             --exclude='/.github/workflows/auto-sync.yml' \
             source/ ./
 
+          rm -rf source
+
       - name: Commit and Push
+        env:
+          TARGET_BRANCH: ${{ vars.TARGET_BRANCH || 'main' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -53,4 +57,4 @@ jobs:
           fi
 
           git commit -m "Automated repository sync"
-          git push origin "HEAD:${{ vars.TARGET_BRANCH }}"
+          git push origin "HEAD:${TARGET_BRANCH}"
