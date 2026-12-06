@@ -5,9 +5,6 @@ on:
   workflow_dispatch:
   repository_dispatch:
     types: [sync]
-  push:
-    branches:
-      - main
 
 permissions:
   contents: write
@@ -20,20 +17,20 @@ jobs:
       - name: Checkout Target Repository
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GH_TOKEN }}
-          persist-credentials: false
+          persist-credentials: true
 
-      - name: Sync Source Repository
-        env:
-          SOURCE_REPO: ${{ secrets.SOURCE_REPO }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      - name: Checkout Source Repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SOURCE_REPO }}
+          token: ${{ secrets.GH_TOKEN }}
+          ref: main
+          path: source
+          fetch-depth: 1
+
+      - name: Copy Source Files
         run: |
           set -e
-
-          git clone \
-            --depth 1 \
-            "https://x-access-token:${GH_TOKEN}@github.com/${SOURCE_REPO}.git" \
-            source
 
           rsync -a --delete \
             --exclude='.git' \
@@ -41,6 +38,8 @@ jobs:
 
           rm -rf source
 
+      - name: Commit and Push
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -52,4 +51,4 @@ jobs:
           fi
 
           git commit -m "Sync source repository"
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)" push
+          git push
