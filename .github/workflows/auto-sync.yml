@@ -37,7 +37,8 @@ jobs:
       - name: Full Sync
         run: |
           rsync -a --delete \
-            --exclude='.git/' \
+            --exclude='/.git/' \
+            --exclude='/source/' \
             --exclude='/.github/workflows/auto-sync.yml' \
             source/ ./
 
