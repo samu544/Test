@@ -32,7 +32,6 @@ jobs:
           ref: ${{ vars.SOURCE_BRANCH }}
           path: source
           fetch-depth: 1
-          token: ${{ secrets.SOURCE_GH_TOKEN }}
 
       - name: Sync Files
         run: |
