@@ -1,10 +1,10 @@
 
-name: Sync Source Repository
+name: Auto Sync
 
 on:
-  workflow_dispatch:
   repository_dispatch:
-    types: [sync]
+    types: [source_updated]
+  workflow_dispatch:
 
 permissions:
   contents: write
