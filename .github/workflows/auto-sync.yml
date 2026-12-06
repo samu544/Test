@@ -7,18 +7,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# Latest Pending Run Only
+concurrency:
+  group: target-repository-sync
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Target
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: true
-
+      # Checkout Source Repository (Read Only)
       - name: Checkout Source
         uses: actions/checkout@v4
         with:
@@ -27,37 +28,57 @@ jobs:
           ref: main
           path: source
           fetch-depth: 1
+          persist-credentials: false
 
+      # Checkout Target Repository
+      - name: Checkout Target
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.TARGET_REPO }}
+          token: ${{ secrets.GH_TOKEN_P }}
+          ref: main
+          path: target
+          fetch-depth: 1
+          persist-credentials: true
+
+      # Sync Source to Target
       - name: Sync Files
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
           mkdir -p /tmp/source-copy
 
-          # Create source snapshot excluding protected paths
+          echo "Creating source snapshot..."
+
           git -C source archive HEAD |
             tar -x -C /tmp/source-copy
 
-          rm -rf source
+          echo "Removing old target files..."
 
-          # Remove everything from target except protected paths
-          find . -mindepth 1 -maxdepth 1 \
+          find target -mindepth 1 -maxdepth 1 \
             ! -name '.git' \
             ! -name 'CNAME' \
             ! -name '.github' \
             -exec rm -rf {} +
 
-          # Copy source files except CNAME and .github
+          echo "Copying latest source files..."
+
           find /tmp/source-copy -mindepth 1 -maxdepth 1 \
             ! -name 'CNAME' \
             ! -name '.github' \
-            -exec cp -a -t . -- {} +
+            -exec cp -a -t target -- {} +
 
-          rm -rf /tmp/source-copy
+          rm -rf /tmp/source-copy source
 
+          echo "Sync preparation completed."
+
+      # Commit and Push ONLY to Target
       - name: Commit and Push
+        working-directory: target
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -70,4 +91,36 @@ jobs:
           fi
 
           git commit -m "Sync source repository"
-          git push
+
+          # Retry push on remote update
+          for attempt in 1 2 3 4 5; do
+
+            echo "Push attempt: $attempt"
+
+            if git push origin HEAD:refs/heads/main; then
+              echo "Push successful."
+              exit 0
+            fi
+
+            echo "Push rejected. Fetching latest target..."
+
+            git fetch origin main
+
+            if ! git rebase origin/main; then
+              echo "Rebase conflict detected."
+              git rebase --abort || true
+              exit 1
+            fi
+
+            sleep 3
+
+          done
+
+          echo "Push failed after 5 attempts."
+          exit 1
+
+      # Cleanup
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -rf source target /tmp/source-copy
