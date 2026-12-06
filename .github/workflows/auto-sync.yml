@@ -23,7 +23,7 @@ jobs:
         with:
           ref: ${{ vars.TARGET_BRANCH || 'main' }}
           token: ${{ secrets.GH_TOKEN }}
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Checkout Source
         uses: actions/checkout@v4
@@ -36,13 +36,14 @@ jobs:
 
       - name: Full Sync
         run: |
-          rsync -a --delete \
-            --exclude='/.git/' \
-            --exclude='/source/' \
-            --exclude='/.github/workflows/auto-sync.yml' \
-            source/ ./
+          rsync -av --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/auto-sync.yml' \
+            source/ ./ \
+            --exclude='/source/'
 
-          rm -rf source
+      - name: Remove Source Directory
+        run: rm -rf source
 
       - name: Commit and Push
         env:
@@ -56,10 +57,10 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes. Skipping."
+            echo "No changes to commit."
             exit 0
           fi
 
           git commit -m "Automated repository sync"
 
-          git push origin "HEAD:$TARGET_BRANCH"
+          git push origin "HEAD:${TARGET_BRANCH}"
