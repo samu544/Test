@@ -1,64 +1,55 @@
 
-name: Auto Sync
+name: Sync Source Repository
 
 on:
-  repository_dispatch:
-    types: [source_updated]
   workflow_dispatch:
+  repository_dispatch:
+    types: [sync]
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
-
-concurrency:
-  group: global-workflow-queue
-  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Target
+      - name: Checkout Target Repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ vars.TARGET_BRANCH || 'main' }}
           token: ${{ secrets.GH_TOKEN }}
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Checkout Source
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.SOURCE_REPO }}
-          ref: ${{ vars.SOURCE_BRANCH || 'main' }}
-          token: ${{ secrets.GH_TOKEN }}
-          path: source
-          fetch-depth: 1
-
-      - name: Copy Source Files
+      - name: Sync Source Repository
+        env:
+          SOURCE_REPO: ${{ secrets.SOURCE_REPO }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
-          rsync -av --delete \
-            --exclude='.git/' \
-            --exclude='/.github/workflows/auto-sync.yml' \
+          set -e
+
+          git clone \
+            --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${SOURCE_REPO}.git" \
+            source
+
+          rsync -a --delete \
+            --exclude='.git' \
             source/ ./
 
           rm -rf source
 
-      - name: Commit and Push
-        env:
-          TARGET_BRANCH: ${{ vars.TARGET_BRANCH || 'main' }}
-          GIT_USER: ${{ vars.GIT_USER || 'github-actions[bot]' }}
-          GIT_EMAIL: ${{ vars.GIT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
-        run: |
-          git config user.name "$GIT_USER"
-          git config user.email "$GIT_EMAIL"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes."
+            echo "No changes detected."
             exit 0
           fi
 
-          git commit -m "Automated repository sync"
-
-          git push origin "HEAD:${TARGET_BRANCH}"
+          git commit -m "Sync source repository"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)" push
