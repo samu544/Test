@@ -34,16 +34,14 @@ jobs:
           path: source
           fetch-depth: 1
 
-      - name: Full Sync
+      - name: Copy Source Files
         run: |
           rsync -av --delete \
             --exclude='.git/' \
-            --exclude='.github/workflows/auto-sync.yml' \
-            source/ ./ \
-            --exclude='/source/'
+            --exclude='/.github/workflows/auto-sync.yml' \
+            source/ ./
 
-      - name: Remove Source Directory
-        run: rm -rf source
+          rm -rf source
 
       - name: Commit and Push
         env:
@@ -57,7 +55,7 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No changes."
             exit 0
           fi
 
