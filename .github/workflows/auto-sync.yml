@@ -14,12 +14,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Target Repository
+      - name: Checkout Target
         uses: actions/checkout@v4
         with:
           persist-credentials: true
 
-      - name: Checkout Source Repository
+      - name: Checkout Source
         uses: actions/checkout@v4
         with:
           repository: ${{ secrets.SOURCE_REPO }}
@@ -28,18 +28,26 @@ jobs:
           path: source
           fetch-depth: 1
 
-      - name: Copy Source Files
+      - name: Copy Source Snapshot
         run: |
           set -e
 
-          rsync -a --delete \
-            --exclude='.git' \
-            source/ ./
+          mkdir -p /tmp/source-copy
+
+          git -C source archive HEAD | tar -x -C /tmp/source-copy
 
           rm -rf source
 
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+
+          cp -a /tmp/source-copy/. .
+
+          rm -rf /tmp/source-copy
+
       - name: Commit and Push
         run: |
+          set -e
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
