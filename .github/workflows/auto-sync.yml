@@ -1,0 +1,59 @@
+name: Auto Sync
+
+on:
+  repository_dispatch:
+    types:
+      - source_updated
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: global-workflow-queue
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Target
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.TARGET_BRANCH }}
+          fetch-depth: 1
+
+      - name: Checkout Source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.SOURCE_REPO }}
+          ref: ${{ vars.SOURCE_BRANCH }}
+          path: source
+          fetch-depth: 1
+
+      - name: Sync Files
+        run: |
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='/.github/workflows/auto-sync.yml' \
+            source/ ./
+
+      - name: Commit and Push
+        env:
+          SYNC_USER: ${{ secrets.SYNC_USER }}
+          SYNC_EMAIL: ${{ secrets.SYNC_EMAIL }}
+          TARGET_BRANCH: ${{ vars.TARGET_BRANCH }}
+        run: |
+          git config user.name "$SYNC_USER"
+          git config user.email "$SYNC_EMAIL"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes. Skipping."
+            exit 0
+          fi
+
+          git commit -m "Automated repository sync"
+          git push origin "HEAD:$TARGET_BRANCH"
