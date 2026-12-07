@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 # Latest Pending Run Only
 concurrency:
@@ -72,19 +72,8 @@ jobs:
 
           echo "Sync preparation completed."
 
-      # Update README with Last Update Time
-      - name: Update README Last Update Time
-        working-directory: target
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "Last Update: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > README.md
-
-          echo "README.md updated."
-
       # Commit and Push ONLY to Target
-      - name: Commit and Push
+      - name: Commit and Push Target
         working-directory: target
         shell: bash
         run: |
@@ -102,7 +91,6 @@ jobs:
 
           git commit -m "Sync source repository"
 
-          # Retry push on remote update
           for attempt in 1 2 3 4 5; do
 
             echo "Push attempt: $attempt"
@@ -128,6 +116,30 @@ jobs:
 
           echo "Push failed after 5 attempts."
           exit 1
+
+      # Update README in Current Workflow Repository
+      - name: Update README Last Update Time
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Last Update: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > README.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add README.md
+
+          if git diff --cached --quiet; then
+            echo "README unchanged."
+            exit 0
+          fi
+
+          git commit -m "Update README last sync time"
+
+          git push origin HEAD:${GITHUB_REF_NAME}
+
+          echo "Current repository README updated."
 
       # Cleanup
       - name: Cleanup
