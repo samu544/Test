@@ -40,6 +40,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: true
 
+      # Checkout Current Workflow Repository
+      - name: Checkout Current Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          path: current
+          fetch-depth: 1
+          persist-credentials: true
+
       # Sync Source to Target
       - name: Sync Files
         shell: bash
@@ -91,6 +100,7 @@ jobs:
 
           git commit -m "Sync source repository"
 
+          # Retry push on remote update
           for attempt in 1 2 3 4 5; do
 
             echo "Push attempt: $attempt"
@@ -119,6 +129,7 @@ jobs:
 
       # Update README in Current Workflow Repository
       - name: Update README Last Update Time
+        working-directory: current
         shell: bash
         run: |
           set -euo pipefail
@@ -145,4 +156,4 @@ jobs:
       - name: Cleanup
         if: always()
         run: |
-          rm -rf source target /tmp/source-copy
+          rm -rf source target current /tmp/source-copy
