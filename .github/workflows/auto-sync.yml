@@ -1,4 +1,3 @@
-
 name: Auto Sync
 
 on:
@@ -72,6 +71,17 @@ jobs:
           rm -rf /tmp/source-copy source
 
           echo "Sync preparation completed."
+
+      # Update README with Last Update Time
+      - name: Update README Last Update Time
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Last Update: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" > README.md
+
+          echo "README.md updated."
 
       # Commit and Push ONLY to Target
       - name: Commit and Push
